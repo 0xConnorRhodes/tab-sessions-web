@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tabs</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+
+    body {
+      font: 14px/1.45 system-ui, sans-serif;
+      background: #0f1117;
+      color: #e4e6ed;
+      padding: 0 0 4em;
+    }
+
+    #toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #0f1117;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    #toolbar h1 { font-size: 17px; font-weight: 600; }
+    #search {
+      flex: 1;
+      max-width: 440px;
+      min-width: 220px;
+      font: inherit;
+      padding: 7px 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 6px;
+      background: #1a1d27;
+      color: #e4e6ed;
+    }
+    #summary { color: #8b8fa3; font-size: 12px; }
+
+    .group { border-bottom: 1px solid rgba(255,255,255,0.06); padding: 10px 20px 14px; }
+    .group-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .group-name { font-size: 14px; color: #fff; }
+    .group-meta { font-size: 12px; color: #8b8fa3; }
+    .group-del {
+      margin-left: auto;
+      font: inherit; font-size: 12px;
+      background: none; border: none; cursor: pointer;
+      color: #ff6b6b; padding: 2px 4px;
+    }
+    .group-del:hover { text-decoration: underline; }
+
+    ul.tabs { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; }
+    ul.tabs li {
+      padding: 3px 0;
+      display: flex; align-items: center; gap: 8px;
+      min-width: 0;
+    }
+    ul.tabs img { width: 16px; height: 16px; flex: none; }
+    ul.tabs a {
+      color: #7c9dff;
+      text-decoration: none;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    ul.tabs a:hover { text-decoration: underline; }
+    ul.tabs .host { color: #666b7d; font-size: 12px; flex: none; }
+    ul.tabs .del {
+      font-size: 13px; color: #ff6b6b;
+      background: none; border: none; cursor: pointer;
+      flex: none; padding: 0 6px;
+    }
+    ul.tabs .del:hover { color: #ff9090; }
+
+    .empty { padding: 28px 20px; color: #8b8fa3; }
+    .banner {
+      margin: 12px 20px;
+      padding: 10px 14px;
+      border: 1px solid #d33;
+      background: rgba(210,40,40,0.12);
+      color: #ff9090;
+      border-radius: 6px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header id="toolbar">
+    <h1>Tabs</h1>
+    <input id="search" type="search" placeholder="Search tab titles and URLs"
+           autocomplete="off" autofocus>
+    <span id="summary"></span>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+  <main id="groups"></main>
+  <div id="empty" class="empty">No saved tab groups. Save tabs with the
+    Tabs extension in Chrome.</div>
+  <script>
+    "use strict";
+    const groupsEl = document.getElementById("groups");
+    const searchEl = document.getElementById("search");
+    const summaryEl = document.getElementById("summary");
+    const bannerEl = document.getElementById("banner");
+    const emptyEl = document.getElementById("empty");
+
+    function esc(s) {
+      const d = document.createElement("div");
+      d.textContent = s == null ? "" : String(s);
+      return d.innerHTML;
+    }
+
+    function createdDisplay(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return esc(iso || "");
+      return d.toLocaleString(undefined, {
+        weekday: "short", year: "numeric", month: "short",
+        day: "numeric", hour: "numeric", minute: "2-digit",
+      });
+    }
+
+    function api(path, opts) {
+      // Relative path: works both on the tabs.example.com vhost
+      // (rewritten to /personal/tabs/...) and on the tools mount.
+      return fetch("api/" + path, opts);
+    }
+
+    let debounce = null;
+    searchEl.addEventListener("input", () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(load, 200);
+    });
+
+    async function load() {
+      const q = searchEl.value.trim();
+      let data;
+      try {
+        data = await api("groups" + (q ? "?q=" + encodeURIComponent(q) : ""));
+        if (!data.ok) throw new Error("HTTP " + data.status);
+        data = await data.json();
+        bannerEl.classList.add("hidden");
+      } catch (err) {
+        bannerEl.textContent = "Could not load groups: " + err.message;
+        bannerEl.classList.remove("hidden");
+        return;
+      }
+      render(data.groups, q);
+    }
+
+    async function act(path) {
+      const resp = await api(path, { method: "POST" });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        bannerEl.textContent = body.error || ("HTTP " + resp.status);
+        bannerEl.classList.remove("hidden");
+        if (resp.status === 409) load();
+        return;
+      }
+      bannerEl.classList.add("hidden");
+      await load();
+    }
+
+    function render(groups, q) {
+      groupsEl.textContent = "";
+      let tabs = 0;
+      for (const g of groups) {
+        tabs += g.tabs.length;
+        const el = document.createElement("div");
+        el.className = "group";
+        const head = document.createElement("div");
+        head.className = "group-head";
+        head.innerHTML =
+          `<span class="group-name">${esc(g.name || "(unnamed)")}</span>` +
+          `<span class="group-meta">${createdDisplay(g.created_at)} · ` +
+          `${g.tabs.length}${q ? " match" + (g.tabs.length === 1 ? "" : "es") : " tabs"}</span>`;
+        const del = document.createElement("button");
+        del.className = "group-del";
+        del.textContent = "delete group";
+        del.addEventListener("click", () => {
+          if (!confirm(`Delete group "${g.name}" (${g.tab_count} tabs)?`)) return;
+          act(`groups/${encodeURIComponent(g.id)}/delete`);
+        });
+        head.appendChild(del);
+        el.appendChild(head);
+
+        const list = document.createElement("ul");
+        list.className = "tabs";
+        g.tabs.forEach((t, i) => {
+          const li = document.createElement("li");
+          let host = "";
+          try { host = new URL(t.url).hostname; } catch {}
+          li.innerHTML =
+            `<img src="${esc(t.favicon || "")}" alt="" loading="lazy">` +
+            `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title || t.url)}</a>` +
+            `<span class="host">${esc(host)}</span>`;
+          const x = document.createElement("button");
+          x.className = "del";
+          x.textContent = "×";
+          x.title = "Delete this entry";
+          x.addEventListener("click", () => {
+            act(`groups/${encodeURIComponent(g.id)}/tabs/${i}/delete?url=` +
+                encodeURIComponent(t.url));
+          });
+          li.appendChild(x);
+          list.appendChild(li);
+        });
+        el.appendChild(list);
+        groupsEl.appendChild(el);
+      }
+      emptyEl.classList.toggle("hidden", groups.length > 0);
+      summaryEl.textContent = `${tabs} tab${tabs === 1 ? "" : "s"} in ${groups.length} group${groups.length === 1 ? "" : "s"}`;
+    }
+
+    load();
+  </script>
+</body>
+</html>
