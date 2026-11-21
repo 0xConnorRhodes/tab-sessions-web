@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Tab Sessions "Layered Tabs", small-size variant (16/32 px):
+       same design, badge and plus scaled up so they stay legible when
+       rasterized tiny. -->
+  <defs>
+    <g id="tab">
+      <path d="M 30 50
+               L 30 46
+               Q 30 36 40 36
+               L 56 36
+               Q 62 36 63.5 42
+               L 65 44
+               L 88 44
+               Q 98 44 98 54
+               L 98 92
+               Q 98 102 88 102
+               L 40 102
+               Q 30 102 30 92
+               Z"/>
+    </g>
+  </defs>
+
+  <use href="#tab" transform="rotate(-13 64 96)" fill="#9EC2F7"/>
+  <use href="#tab" transform="rotate(13 64 96)" fill="#6D9BF0"/>
+  <use href="#tab" transform="translate(0 7)" fill="#2A7FFF"/>
+
+  <circle cx="98" cy="98" r="31" fill="#0F766E" stroke="#ffffff" stroke-width="5"/>
+  <path d="M 98 84 L 98 112 M 84 98 L 112 98" stroke="#ffffff" stroke-width="11"
+        stroke-linecap="round" fill="none"/>
+</svg>
