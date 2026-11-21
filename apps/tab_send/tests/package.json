@@ -1,0 +1,11 @@
+{
+  "name": "tab-send-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-capture.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

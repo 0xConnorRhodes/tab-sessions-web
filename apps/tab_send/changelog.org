@@ -1,0 +1,40 @@
+* Renamed to Tab Send (app, module, route, token)
+<2026-11-21 Sat>
+
+Connor's rename: "Send to Backend" is now "Tab Send" everywhere —
+installed extension name and manifest (folder apps/tab_send),
+description and user-visible strings kept pointing at the endpoint as the
+destination only. API side renamed for consistency: modules/tab_send.py,
+router /tabsend (POST /tabsend/message, GET /tabsend/health), header
+x-tabsend-token, ***REMOVED***
+regenerated), the token env var renamed, logger "tabsend",
+tests/test_tab_send.py. The wear_voice helper send_to_endpoint was
+renamed send_to_endpoint so no old-name string survives a repo grep. The
+old /sendtab route is gone after activation (404).
+
+* "Send to Backend" Chrome extension + /sendtab API endpoint
+<2026-11-21 Sat>
+
+New app: a personal MV3 extension (the old app folder/extension,
+plain static files, load unpacked) that sends the current tab to the endpoint
+with a typed message, backed by a new sendtab module in
+apps/api-example-com. Capture runs locally in the page in
+priority order: exact selection; Gmail open-thread capture through
+Gmail's own print view (?view=pt, opened in a background tab, whole
+expanded thread extracted with sender/date headers, helper tab
+closed; falls through on login/unknown layout); vendored Readability
+article text; then document.body.innerText. The compose popup shows a
+required preview pane (exact captured text, kind, char count) before
+sending, with optional raw-HTML attachment (stored to s2 as a
+capability URL, linked in the delivered message) and a new-side-chat
+checkbox (fresh UUID per send via --session-id; the delivered message
+then opens with the page title on its own first line because a new
+chat's title derives from its first message). Main chat sends go via
+`the backend CLI's message send -` with no session id. Missing-token state
+shows a notice with an Open options button instead of an uncaught
+error (the lesson from Tabs). Options (API base + x-sendtab-token,
+the deployment's token store) live in chrome.storage.local only. Tests:
+node/jsdom capture tests + a CDP browser e2e in a throwaway profile
+(mapping mail.google.com to a local HTTPS fake so the print-view path
+runs end to end); API-side tests in test_sendtab.py. Connor's first
+real Gmail send is the live test; the preview pane is the safety net.

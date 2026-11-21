@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Fixture replicating a Gmail thread print view (?view=pt), the
+     simplified full-thread page the print button opens: one heading for
+     the subject, then one table per message — first row holds the sender
+     (left cell) and date (right cell), later rows hold the body.
+     Collapsed messages appear here expanded, which is why capture goes
+     through this view. Used by tests/test-capture.js. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Quarterly numbers question - Gmail</title>
+</head>
+<body style="font-family: arial,sans-serif; font-size: 12.8px">
+  <div style="width: 70%; margin: 0 auto">
+    <h1 style="font-size: 19px">Quarterly numbers question</h1>
+
+    <table cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-weight:bold">Dana Example &lt;dana@example.com&gt;</td>
+        <td align="right" style="color:#777">Thu, Nov 19, 2026 at 4:12 PM</td>
+      </tr>
+      <tr>
+        <td colspan="2">
+          <div style="padding: 8px 0">
+            <p>Hi Alex,</p>
+            <p>Do you have the Q3 numbers handy? Finance asked for them
+            again and I can't find the thread.</p>
+            <p>Thanks!<br>Dana</p>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-weight:bold">me &lt;alex@example.com&gt;</td>
+        <td align="right" style="color:#777">Thu, Nov 19, 2026 at 5:40 PM (23 hours ago)</td>
+      </tr>
+      <tr>
+        <td colspan="2">
+          <div style="padding: 8px 0">
+            <p>Dana,</p>
+            <p>They're in the ops dashboard under Finance &gt; Quarterly.
+            Sending you the export link separately.</p>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- not a message header (no date-ish cell): the extractor must skip it -->
+    <table cellpadding="0" cellspacing="0" border="0">
+      <tr><td>Attachments area</td><td></td></tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-weight:bold">Dana Example &lt;dana@example.com&gt;</td>
+        <td align="right" style="color:#777">Fri, Nov 20, 2026 at 9:03 AM (14 hours ago)</td>
+      </tr>
+      <tr>
+        <td colspan="2">
+          <div style="padding: 8px 0">
+            <p>Perfect, found it. Closing this out.</p>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>

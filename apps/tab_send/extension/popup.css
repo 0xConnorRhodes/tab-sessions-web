@@ -1,0 +1,90 @@
+body {
+  font: 13px/1.45 system-ui, sans-serif;
+  width: 400px;
+  margin: 0;
+  padding: 12px;
+  color: #222;
+}
+
+[hidden] { display: none !important; }
+
+label { display: block; font-weight: 600; margin: 8px 0 2px; }
+label.chk {
+  font-weight: 400;
+  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+label.chk input { margin: 0; }
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.preview-head {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #777;
+}
+#preview {
+  margin: 2px 0 4px;
+  height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f6f6f6;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: 11px/1.45 ui-monospace, monospace;
+  color: #333;
+}
+
+.row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 4px;
+  border: 1px solid #999;
+  background: #f6f6f6;
+  cursor: pointer;
+}
+button.primary {
+  background: #096; /* green: the send action, not a social share */
+  border-color: #096;
+  color: #fff;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+
+#status { min-height: 1.4em; font-size: 12px; }
+#status.ok { color: #070; }
+#status.err { color: #b00; white-space: pre-wrap; word-break: break-word; }
+
+#setup p, #badPage p, #error p { margin: 6px 0; }
+#badPage p { color: #b00; }
+#error p {
+  color: #b00;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fdf0f0;
+  border: 1px solid #ecc;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.hint { color: #777; font-size: 12px; }
