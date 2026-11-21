@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Sessions",
+  "description": "OneTab-style tab groups saved to CouchDB (tabs.example.com).",
+  "version": "1.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabs", "contextMenus", "storage"],
+  "host_permissions": ["https://db.example.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Tab Sessions"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}
