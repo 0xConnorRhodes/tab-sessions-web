@@ -1,0 +1,91 @@
+* Renamed to Tab Sessions; toolbar click becomes configurable
+<2026-11-21 Fri>
+
+Connor's direction. The extension is now "Tab Sessions" (code name
+tab_sessions): folder moved to apps/tab_sessions/ (changelog and
+learnings with it), manifest name, page title/heading, options page,
+menu titles, and README updated. Untouched on purpose: the CouchDB
+database stays `tabs`, the extension's CouchDB user stays, the web view
+(the web view) and tabs.example.com stay, and
+saved groups (including the OneTab import) are unaffected. Note: the
+folder move changes the unpacked extension id, which clears
+chrome.storage.local — credentials are entered once again after
+reloading from the new folder.
+
+New Options setting "When I click the extension icon": "Save this
+window's tabs, then show the Tab Sessions page" (default, today's
+behavior exactly) or "Just show the Tab Sessions page" (click calls
+openPage() only — no CouchDB write, no tab closes). Stored in
+chrome.storage.local as clickAction; the action handler reads it on
+every click. Context menu items unchanged apart from the renamed
+titles; missing-credentials behavior unchanged in both modes.
+
+* Guide to the options page when CouchDB credentials are missing
+<2026-11-20 Thu>
+
+After an extension update wiped chrome.storage.local in Connor's
+Chrome, the page threw "Uncaught (in promise) Error: CouchDB
+credentials not set" instead of telling him what to do. The
+not-configured case is now a distinct error (notConfigured flag from
+couch.js request()): the extension page catches it everywhere (initial
+load, restore/delete/rename actions, per-tab clicks) and shows the
+banner "CouchDB credentials are not set." with an Open options button
+(chrome.runtime.openOptionsPage()). Background saves (toolbar click,
+both send items) never write or close anything in this state: they
+flash a ! badge and open the options page. Genuine network and auth
+failures keep their current behavior.
+
+* Context menu gains "Tabs: open the Tabs page"
+<2026-11-20 Thu>
+
+Third item on the toolbar-button menu (tabs-open-page), alongside the
+two send items. It only calls the existing openPage(): opens the
+extension page or focuses it if already open, no save, no CouchDB
+write, no tab closes. Toolbar click and both send items unchanged.
+
+* Always-visible "delete session" button on each group header
+<2026-11-20 Thu>
+
+Connor's first real-use feedback: whole-group delete was buried in the
+hidden actions row (only visible after clicking the header) and he
+couldn't find it. The header now carries an always-visible red
+"delete session" button (same confirmation prompt as before: group
+name and tab count; stopPropagation so it never toggles the header,
+and inert during rename mode). The old delete inside the hidden row is
+gone; restore / restore in new window / restore and keep / rename are
+unchanged there. The web view already had a always-visible header
+delete, so it is untouched.
+
+* Tabs Chrome extension v1: OneTab-style groups saved to CouchDB
+<2026-11-17 Tue>
+
+First version. Toolbar click saves every saveable tab in the current
+window into one CouchDB group (db `tabs`, a dedicated database user) and
+opens/focuses the extension page; the action-button context menu adds
+"send only this tab" and "send all tabs from all windows". Pinned tabs
+are never saved or closed; chrome://, devtools, and other
+non-http(s)/file URLs are skipped and left open; duplicate URLs collapse
+within a save, first occurrence wins. Saved tabs close only after the
+group document is written (page tab opens first so a window never
+empties out). The extension page lists groups newest-first with name,
+created date/time, tab count; search filters tab titles and URLs across
+groups; per-group actions: restore (current window), restore in new
+window, restore and keep, rename (name field only), delete. Normal
+restore deletes what was opened from CouchDB (whole group or single
+entry; emptied groups are deleted); per-tab × removes an entry without
+opening it. Credentials (URL/user/password) go in the options page,
+stored in chrome.storage.local — never in the repo. Plain static files,
+no build step: load unpacked straight from extension.
+
+* Initial schema
+<2026-11-17 Tue>
+
+One CouchDB document per group in the `tabs` database:
+`type: "tab-group"`, `name` (display name; default is the OneTab-style
+"YYYY/MM/DD H:MM AM/PM" label; rename changes ONLY this), `created_at`
+(ISO 8601; never rewritten, always displayed even after a rename),
+`tabs`: ordered array of `{title, url, favicon}` (favicon is a Google
+s2 favicon URL built from the hostname at save time). URLs are unique
+within a group (save-time dedup). Writes use read-modify-write with
+bounded retry on 409 so the page and the web view can edit the same
+docs concurrently.
