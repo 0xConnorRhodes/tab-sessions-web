@@ -1,3 +1,14 @@
+* Extension icon: Layered Tabs (S-A)
+<2026-11-21 Fri>
+
+Connor picked option S-A from the icon mockup page: three browser tabs
+fanned out, front tab #2A7FFF, with a teal #0F766E circular badge and
+white plus at the lower right. icons/icon.svg is the source (48/128 px
+export straight from it); icons/icon-small.svg is a badge-and-plus
+scaled-up variant for 16/32 px so the plus stays legible in the
+toolbar. rsvg-convert does the rasterizing. Wired into the manifest as
+top-level icons and action default_icon at 16/32/48/128.
+
 * Renamed to Tab Sessions; toolbar click becomes configurable
 <2026-11-21 Fri>
 
