@@ -1,3 +1,16 @@
+* Icon: option T-A, tab + teal paper plane
+<2026-11-21 Sat>
+
+Applied Connor's pick from the icon mockups: a white tab card with a
+black header bar and a teal (#0F766E) paper plane launching out of
+the top right, angled up-right. Source SVG at
+extension/icons/icon.svg; PNGs exported at 16/32/48/128
+(rsvg-convert; export command in the SVG header comment) and wired
+into the manifest (top-level icons + action.default_icon). Verified
+in a throwaway Chrome profile: loads unpacked with no errors, and
+every declared icon path resolves in Chrome byte-identical to the
+files on disk; the glyph reads at 16px.
+
 * Renamed to Tab Send (app, module, route, token)
 <2026-11-21 Sat>
 

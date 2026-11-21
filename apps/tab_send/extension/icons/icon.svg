@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Tab Send icon — option T-A: white browser tab with a black header
+       bar, teal (#0F766E) paper plane launching out of the top right,
+       angled up and to the right. Source of truth for the exported PNGs
+       (16/32/48/128); re-export with:
+       nix build nixpkgs#librsvg -o /tmp/rsvg
+       /tmp/rsvg/bin/rsvg-convert -w 128 -h 128 icon.svg > icon128.png  (etc.) -->
+  <defs>
+    <clipPath id="tab-clip">
+      <rect x="8" y="32" width="88" height="74" rx="10"/>
+    </clipPath>
+  </defs>
+
+  <!-- tab body: white card with dark outline (reads on light and dark toolbars) -->
+  <rect x="8" y="32" width="88" height="74" rx="10"
+        fill="#FFFFFF" stroke="#1C1C1C" stroke-width="5"/>
+
+  <!-- black header bar across the top, clipped to the body's rounded corners -->
+  <rect x="8" y="32" width="88" height="21" fill="#1C1C1C" clip-path="url(#tab-clip)"/>
+
+  <!-- address-bar slot in the header (suggests browser chrome; survives 16px as a light dash) -->
+  <rect x="20" y="39" width="36" height="7" rx="3.5" fill="#6B6B6B"/>
+
+  <!-- teal paper plane exiting the top right, angled up and to the right.
+       Base shape: Material "send" plane (24-unit box), scaled 2.6x, rotated
+       -32 degrees, centered on the tab's top-right corner. -->
+  <g transform="translate(100 30) rotate(-30) scale(2.75) translate(-12.5 -12)">
+    <path d="M2 21 L23 12 L2 3 L2 10 L17 12 L2 14 Z"
+          fill="#0F766E" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+  </g>
+</svg>
