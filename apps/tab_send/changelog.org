@@ -1,3 +1,19 @@
+* Fix: large pages (Gmail) with raw HTML attached no longer fail HTTP 422
+<2026-11-23 Mon>
+
+A real Gmail thread send with "Also attach the page's raw HTML,
+unaltered" checked failed: the backend capped raw_html at 4,000,000
+chars (pydantic) and the whole request at 6 MiB, and a Gmail DOM is
+routinely larger. Backend only (apps/api-example-com/modules/
+tab_send.py): MAX_HTML_CHARS raised to 50,000,000 and MAX_BODY_BYTES
+to 64 MiB. The HTML is not trimmed or stripped anywhere, so it still
+reaches its S2 capability URL unaltered exactly as the checkbox
+promises; past the new caps the send still fails with a clear
+413/422 in the popup instead of a silent trim. No extension change
+was needed. Regression tests in tests/test_tab_send.py: a 5M-char
+HTML sends and uploads at full length, and HTML past the new limit
+is a 422 with nothing sent.
+
 * Icon: option T-A, tab + teal paper plane
 <2026-11-21 Sat>
 
