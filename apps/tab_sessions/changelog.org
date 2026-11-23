@@ -1,3 +1,15 @@
+* Context menu items renamed: save window / save all windows / display tabs page
+<2026-11-23 Mon>
+
+Connor's direction. The right-click menu on the toolbar button now
+shows exactly three items with short names: "save window" (saves the
+current window's tabs as a session; it replaces the old "send only
+this tab" item, which is removed), "save all windows" (was "send all
+tabs from all windows"), and "display tabs page" (was "open the Tab
+Sessions page"; still saves nothing). Version bumped to 1.2.0 so the
+update re-creates the menu items when the extension reloads. Built by
+the build session as a build agent after the original dev session was settled.
+
 * Extension icon: Layered Tabs (S-A)
 <2026-11-21 Fri>
 
