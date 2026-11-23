@@ -1,11 +1,11 @@
 // Tab Sessions — background service worker.
 //
 // Toolbar click: save every saveable tab in the current window into a
-// new CouchDB group, then open/focus the extension page — unless the
+// new CouchDB group, then open/focus the extension page, unless the
 // options setting (chrome.storage.local `clickAction`) is "show", in
 // which case the click only opens/focuses the page. Context menu (on
-// the toolbar button): send only this tab, send all tabs from all
-// windows, open the Tab Sessions page (no save).
+// the toolbar button): save window, save all windows, display tabs
+// page (no save).
 //
 // Pinned tabs are never saved and never closed. chrome:// and other
 // non-http(s)/file URLs cannot be captured — they stay open and are
@@ -28,29 +28,29 @@ chrome.action.onClicked.addListener(async (activeTab) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: "tabs-send-this-tab",
-      title: "Tab Sessions: send only this tab",
+      id: "tabs-save-window",
+      title: "save window",
       contexts: ["action"],
     });
     chrome.contextMenus.create({
-      id: "tabs-send-all-windows",
-      title: "Tab Sessions: send all tabs from all windows",
+      id: "tabs-save-all-windows",
+      title: "save all windows",
       contexts: ["action"],
     });
     chrome.contextMenus.create({
-      id: "tabs-open-page",
-      title: "Tab Sessions: open the Tab Sessions page",
+      id: "tabs-display-page",
+      title: "display tabs page",
       contexts: ["action"],
     });
   });
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === "tabs-send-this-tab") {
-    if (tab) saveCapture([tab]);
-  } else if (info.menuItemId === "tabs-send-all-windows") {
+  if (info.menuItemId === "tabs-save-window") {
+    if (tab) saveWindow(tab.windowId);
+  } else if (info.menuItemId === "tabs-save-all-windows") {
     saveAllWindows();
-  } else if (info.menuItemId === "tabs-open-page") {
+  } else if (info.menuItemId === "tabs-display-page") {
     openPage();
   }
 });
@@ -131,7 +131,7 @@ export async function saveCapture(tabList) {
 }
 
 // Opens the extension page or focuses it if already open. Used by the
-// save flows and by the "open the Tabs page" context-menu item (which
+// save flows and by the "display tabs page" context-menu item (which
 // saves nothing).
 export async function openPage() {
   const url = chrome.runtime.getURL("page.html");

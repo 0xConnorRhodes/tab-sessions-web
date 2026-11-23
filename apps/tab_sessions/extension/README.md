@@ -27,8 +27,9 @@ after switching to the new folder.
   new group, then open this extension's page — unless Options is set
   to "Just show the Tab Sessions page", in which case it only
   opens/focuses the page.
-- Right-click the toolbar button: send only this tab / all tabs from
-  all windows / open the Tab Sessions page (no save).
+- Right-click the toolbar button: "save window" (save this window's
+  tabs as a session), "save all windows" (save every window's tabs as
+  one session), "display tabs page" (open the page, no save).
 - If CouchDB credentials are not set, saves never touch the database
   or close tabs: the extension page shows a banner with an "Open
   options" button, and save actions open the options page directly.
