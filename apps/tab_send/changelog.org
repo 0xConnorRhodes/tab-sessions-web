@@ -1,3 +1,16 @@
+* Popup auto-closes 1 second after a successful send
+<2026-11-28 Sat>
+
+On a successful send the popup shows the "Sent." status,
+waits 1 second (was 1.4 seconds), then closes itself with
+window.close(). The timer is only set after the send is confirmed
+successful, so a failed send keeps the popup open with the existing
+error display and the composition intact, unchanged. Version
+1.1.0 to 1.1.1. E2E coverage in tests/e2e.js: a close spy records
+when window.close() is called, a successful send is asserted to
+call it about 1 second after the success status shows, and the
+failure case is asserted to make no close call.
+
 * Extension UI follows the system theme (dark and light)
 <2026-11-28 Sat>
 

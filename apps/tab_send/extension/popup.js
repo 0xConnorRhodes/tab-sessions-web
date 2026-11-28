@@ -275,7 +275,7 @@ async function send(event) {
 
   setStatus("Sent.", "ok");
   [...formEl.elements].forEach((el) => (el.disabled = true));
-  setTimeout(() => window.close(), 1400);
+  setTimeout(() => window.close(), 1000);
 }
 
 setupEl.querySelector("#openOptions").addEventListener("click", () =>

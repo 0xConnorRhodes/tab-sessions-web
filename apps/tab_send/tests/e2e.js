@@ -15,7 +15,9 @@
 // Covers: missing-token notice, selection capture (exact text),
 // Readability capture, fallback capture, the Gmail print-view path
 // and its login fall-through, preview pane contents, HTML checkbox
-// on/off, and send failure keeping the composition intact.
+// on/off, send failure keeping the composition intact (and the
+// popup staying open), and a successful send auto-closing the
+// popup about 1 second after the success status shows.
 //
 // Run: e2e.sh   (starts Chrome + the servers, then this script)
 
@@ -249,6 +251,25 @@ async function popupSend(cdp, session, message, { attachHtml = false } = {}) {
   );
 }
 
+// Replace window.close with a recorder so the auto-close timing is
+// observable in a full tab (where window.close is otherwise a no-op
+// for a tab the script did not open). The popup code calls
+// window.close() at call time, so it hits this spy.
+async function installCloseSpy(cdp, session) {
+  await evalIn(
+    cdp,
+    session,
+    `(() => {
+       window.__closeAt = null;
+       const spy = () => { window.__closeAt = performance.now(); };
+       try {
+         Object.defineProperty(window, 'close', { configurable: true, writable: true, value: spy });
+       } catch { window.close = spy; }
+       return true;
+     })()`
+  );
+}
+
 const previewOf = (cdp, session) =>
   evalIn(
     cdp,
@@ -453,6 +474,7 @@ await withCDP(async (cdp) => {
   );
   popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
   await waitCaptured(cdp, popup.session);
+  await installCloseSpy(cdp, popup.session);
   status = await popupSend(cdp, popup.session, "e2e: failure keeps me");
   assert.equal(status.cls, "err", `expected error status, got: ${status.text}`);
   assert.match(status.text, /Could not reach/);
@@ -466,8 +488,50 @@ await withCDP(async (cdp) => {
   assert.equal(kept.msg, "e2e: failure keeps me", "typed message must survive failure");
   assert.equal(kept.preview, "hi\n\nthere", "preview must survive failure");
   assert.equal(kept.disabled, false, "send button must be re-enabled");
+  await sleep(1600);
+  const closeAtOnFailure = await evalIn(cdp, popup.session, `window.__closeAt`);
+  assert.equal(closeAtOnFailure, null, "failed send must not auto-close the popup");
   await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
   ok("send failure shows the error and keeps the composition");
+
+  // ---- H. successful send auto-closes the popup ~1s after success
+  await evalIn(
+    cdp,
+    ctrlSession.session,
+    `chrome.storage.local.set({ apiBase: '${MOCK}' })`
+  );
+  popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
+  await waitCaptured(cdp, popup.session);
+  await installCloseSpy(cdp, popup.session);
+  const timing = await evalIn(
+    cdp,
+    popup.session,
+    `(async () => {
+       document.getElementById('message').value = 'e2e: auto-close send';
+       document.getElementById('send').click();
+       const dl = Date.now() + 15000;
+       let sentAt = null;
+       while (Date.now() < dl) {
+         const s = document.getElementById('status');
+         if (s && s.className === 'ok') { sentAt = performance.now(); break; }
+         await new Promise(r => setTimeout(r, 25));
+       }
+       if (sentAt === null) return { sentAt: null, closeAt: null, text: document.getElementById('status').textContent };
+       while (Date.now() < dl && window.__closeAt === null) {
+         await new Promise(r => setTimeout(r, 25));
+       }
+       return { sentAt, closeAt: window.__closeAt, text: document.getElementById('status').textContent };
+     })()`
+  );
+  assert.equal(timing.text, "Sent.", `success status should show before closing: ${JSON.stringify(timing)}`);
+  assert.ok(timing.closeAt !== null && timing.closeAt !== undefined, `popup should auto-close after success: ${JSON.stringify(timing)}`);
+  const delay = timing.closeAt - timing.sentAt;
+  assert.ok(delay >= 700 && delay <= 2000, `auto-close should be ~1s after success, was ${Math.round(delay)}ms`);
+  reqs = await recordedRequests();
+  assert.equal(reqs.length, 5);
+  assert.equal(reqs[4].body.message, "e2e: auto-close send");
+  await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
+  ok("successful send auto-closes the popup about 1s after success", `${Math.round(delay)}ms`);
 
   await closeTabVia(cdp, ctrlSession, ctrl.tabId, ctrl.targetId);
 });
