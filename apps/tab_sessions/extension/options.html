@@ -4,22 +4,30 @@
   <meta charset="UTF-8">
   <title>Tabs — Options</title>
   <style>
-    body { font: 14px/1.5 system-ui, sans-serif; margin: 2em auto; max-width: 480px; color: #222; }
+    :root { color-scheme: light dark; --bg: #fff; --text: #222; --hint: #777;
+             --border: #bbb; --field-bg: #fff; --btn-bg: #f6f6f6; --btn-border: #999;
+             --accent: #6c5ce7; --ok: #070; --err: #b00; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1e1e1e; --text: #e8e8e8; --hint: #9a9a9a; --border: #555;
+              --field-bg: #2a2a2a; --btn-bg: #333; --btn-border: #666;
+              --ok: #6fbf6f; --err: #ff7b7b; }
+    }
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 2em auto; max-width: 480px; color: var(--text); background: var(--bg); }
     h1 { font-size: 18px; }
     label { display: block; margin-top: 14px; font-weight: 600; }
     input { width: 100%; font: inherit; padding: 6px 8px; margin-top: 4px;
-            border: 1px solid #bbb; border-radius: 4px; box-sizing: border-box; }
-    .hint { color: #777; font-size: 12px; margin-top: 2px; }
+            border: 1px solid var(--border); border-radius: 4px; box-sizing: border-box; background: var(--field-bg); color: var(--text); }
+    .hint { color: var(--hint); font-size: 12px; margin-top: 2px; }
     .choices { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
     .choice { font-weight: 400; display: flex; align-items: center; gap: 8px; }
     .choice input { width: auto; margin: 0; }
     .row { margin-top: 18px; display: flex; gap: 10px; }
     button { font: inherit; padding: 6px 14px; border-radius: 4px;
-             border: 1px solid #999; background: #f6f6f6; cursor: pointer; }
-    button.primary { background: #6c5ce7; border-color: #6c5ce7; color: #fff; }
+             border: 1px solid var(--btn-border); background: var(--btn-bg); color: var(--text); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     #status { margin-top: 14px; min-height: 1.5em; }
-    #status.ok { color: #070; }
-    #status.err { color: #b00; }
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--err); }
   </style>
 </head>
 <body>

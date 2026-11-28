@@ -1,3 +1,14 @@
+* Extension UI follows the system theme (dark and light)
+<2026-11-28 Sat>
+
+Popup and options page (and the extension page, where the app has
+one) now use CSS variables switched by prefers-color-scheme, with
+color-scheme: light dark so form controls adapt too. Light mode
+keeps the previous light palette. Dark mode gets a full dark
+palette: backgrounds, text, borders, inputs, buttons, and status
+and tag elements all adapt. Styling only, no layout or behavior
+change. Version bumped so the loaded extension reports the update.
+
 * Fix: large pages (Gmail) with raw HTML attached no longer fail HTTP 422
 <2026-11-23 Mon>
 
