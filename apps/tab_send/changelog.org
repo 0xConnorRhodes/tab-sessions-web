@@ -1,3 +1,40 @@
+* Fix: popup actually closes after a successful send (chrome.action.closePopup)
+<2026-12-01 Tue>
+
+Connor reported the popup stayed open after a successful send
+(v1.1.2, Send button and Cmd+Enter alike) and had to be closed
+manually, even though the success path has called
+setTimeout(() => window.close(), 1000) since v1.1.1. Diagnosis in
+the e2e's Chromium (Chrome 157, headless and headed under Xvfb):
+window.close() DID close popup.html opened as a plain tab and a
+real action popup opened via chrome.action.openPopup(), with a
+CDP session attached and detached, so the failure could not be
+reproduced in the harness. The timer, the disable loop, and the
+Cmd+Enter path were all verified firing. Conclusion: a real
+toolbar-opened action popup's browsing context is not reliably
+script-closable in Connor's Chrome, so window.close() can be a
+silent no-op there while working in every test context. Fix in
+extension/popup.js: the success timer now calls a
+new closePopup() that first calls chrome.action.closePopup()
+(Chrome 127+, the dedicated API for closing the action popup,
+which does not depend on script-closability), then window.close()
+as the fallback for popup.html opened as a plain tab (the
+debug/e2e affordance), where there is no action popup. Behavior
+otherwise unchanged: "Sent." shows first, the close is
+still about 1 second after success, and a failed send sets no
+timer and keeps the popup open with the composition intact.
+Version 1.1.2 to 1.1.3. E2E coverage in tests/e2e.js rewritten
+from a window.close spy to the real outcome: the success cases
+now open a real action popup with chrome.action.openPopup(),
+spy-free, and assert the popup's CDP target is gone after the
+success status shows, on both the Send button path (target gone
+917ms after the status was seen) and the Cmd+Enter path (gone
+1018ms after Cmd+Enter, with plain Enter first asserted to leave
+the popup open); the failure case asserts the popup target still
+exists 1.6s after the error. Full suite: all 11 checks passed.
+Release is the established route: land on main, then reload the
+unpacked extension in Chrome.
+
 * Cmd+Enter (and Ctrl+Enter) sends the message from the popup
 <2026-12-01 Tue>
 

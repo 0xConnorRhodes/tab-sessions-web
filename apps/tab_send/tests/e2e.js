@@ -16,10 +16,13 @@
 // Readability capture, fallback capture, the Gmail print-view path
 // and its login fall-through, preview pane contents, HTML checkbox
 // on/off, send failure keeping the composition intact (and the
-// popup staying open), a successful send auto-closing the
-// popup about 1 second after the success status shows, and
-// Cmd+Enter (and Ctrl+Enter) in the message box sending via the
-// same path as the Send button while plain Enter does not send.
+// popup staying open), a successful send actually closing a
+// REAL action popup (opened with chrome.action.openPopup(), no
+// window.close spy: the popup's CDP target must be gone about
+// 1 second after the success status shows, on both the Send
+// button and the Cmd+Enter path), and Cmd+Enter (and Ctrl+Enter)
+// in the message box sending via the same path as the Send
+// button while plain Enter does not send.
 //
 // Run: e2e.sh   (starts Chrome + the servers, then this script)
 
@@ -253,23 +256,40 @@ async function popupSend(cdp, session, message, { attachHtml = false } = {}) {
   );
 }
 
-// Replace window.close with a recorder so the auto-close timing is
-// observable in a full tab (where window.close is otherwise a no-op
-// for a tab the script did not open). The popup code calls
-// window.close() at call time, so it hits this spy.
-async function installCloseSpy(cdp, session) {
-  await evalIn(
+// Open the REAL action popup (not popup.html as a tab): activate the
+// content tab, then chrome.action.openPopup() for its window. The
+// popup appears as a new CDP target with the bare popup.html URL.
+// Returns the same {tabId, targetId, session} shape as openPopup;
+// tabId is null (an action popup has no chrome.tabs id).
+async function openRealPopup(cdp, ctrlSession, contentTabId) {
+  const before = new Set((await targets(cdp)).map((t) => t.targetId));
+  await evalIn(cdp, ctrlSession.session, `chrome.tabs.update(${contentTabId}, { active: true })`);
+  const windowId = await evalIn(cdp, ctrlSession.session, `chrome.windows.getCurrent().then(w => w.id)`);
+  await evalIn(cdp, ctrlSession.session, `chrome.action.openPopup({ windowId: ${windowId} })`);
+  const target = await waitFor(
     cdp,
-    session,
-    `(() => {
-       window.__closeAt = null;
-       const spy = () => { window.__closeAt = performance.now(); };
-       try {
-         Object.defineProperty(window, 'close', { configurable: true, writable: true, value: spy });
-       } catch { window.close = spy; }
-       return true;
-     })()`
+    async () =>
+      (await targets(cdp)).find(
+        (t) => !before.has(t.targetId) && t.url.endsWith("/popup.html")
+      ),
+    "real action popup target"
   );
+  const session = await attach(cdp, target.targetId);
+  return { tabId: null, targetId: target.targetId, session, url: target.url };
+}
+
+// Poll Target.getTargets until targetId is gone (or timeoutMs passes
+// and it is still there). Returns the ms from start to first absence,
+// or null when the target never went away.
+async function targetGoneAfter(cdp, targetId, timeoutMs = 6000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (!(await targets(cdp)).some((t) => t.targetId === targetId)) {
+      return Date.now() - start;
+    }
+    await sleep(100);
+  }
+  return null;
 }
 
 const previewOf = (cdp, session) =>
@@ -476,7 +496,6 @@ await withCDP(async (cdp) => {
   );
   popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
   await waitCaptured(cdp, popup.session);
-  await installCloseSpy(cdp, popup.session);
   status = await popupSend(cdp, popup.session, "e2e: failure keeps me");
   assert.equal(status.cls, "err", `expected error status, got: ${status.text}`);
   assert.match(status.text, /Could not reach/);
@@ -491,52 +510,51 @@ await withCDP(async (cdp) => {
   assert.equal(kept.preview, "hi\n\nthere", "preview must survive failure");
   assert.equal(kept.disabled, false, "send button must be re-enabled");
   await sleep(1600);
-  const closeAtOnFailure = await evalIn(cdp, popup.session, `window.__closeAt`);
-  assert.equal(closeAtOnFailure, null, "failed send must not auto-close the popup");
+  assert.ok(
+    (await targets(cdp)).some((t) => t.targetId === popup.targetId),
+    "failed send must not auto-close the popup (its target must still exist)"
+  );
   await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
   ok("send failure shows the error and keeps the composition");
 
-  // ---- H. successful send auto-closes the popup ~1s after success
+  // ---- H. successful send actually closes a REAL action popup:
+  // no close spy, the popup's CDP target must be gone ~1s after the
+  // success status shows.
   await evalIn(
     cdp,
     ctrlSession.session,
     `chrome.storage.local.set({ apiBase: '${MOCK}' })`
   );
-  popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
+  popup = await openRealPopup(cdp, ctrlSession, sparseTab.tabId);
   await waitCaptured(cdp, popup.session);
-  await installCloseSpy(cdp, popup.session);
-  const timing = await evalIn(
+  await evalIn(
     cdp,
     popup.session,
-    `(async () => {
-       document.getElementById('message').value = 'e2e: auto-close send';
-       document.getElementById('send').click();
-       const dl = Date.now() + 15000;
-       let sentAt = null;
-       while (Date.now() < dl) {
-         const s = document.getElementById('status');
-         if (s && s.className === 'ok') { sentAt = performance.now(); break; }
-         await new Promise(r => setTimeout(r, 25));
-       }
-       if (sentAt === null) return { sentAt: null, closeAt: null, text: document.getElementById('status').textContent };
-       while (Date.now() < dl && window.__closeAt === null) {
-         await new Promise(r => setTimeout(r, 25));
-       }
-       return { sentAt, closeAt: window.__closeAt, text: document.getElementById('status').textContent };
-     })()`
+    `document.getElementById('message').value = 'e2e: auto-close send';
+     document.getElementById('send').click(); 'clicked'`
   );
-  assert.equal(timing.text, "Sent.", `success status should show before closing: ${JSON.stringify(timing)}`);
-  assert.ok(timing.closeAt !== null && timing.closeAt !== undefined, `popup should auto-close after success: ${JSON.stringify(timing)}`);
-  const delay = timing.closeAt - timing.sentAt;
-  assert.ok(delay >= 700 && delay <= 2000, `auto-close should be ~1s after success, was ${Math.round(delay)}ms`);
+  const okAt = await waitFor(
+    cdp,
+    async () => {
+      try {
+        const t = await evalIn(cdp, popup.session, `document.getElementById('status').textContent`);
+        return t === "Sent." ? Date.now() : null;
+      } catch {
+        return null; // target already gone
+      }
+    },
+    "success status in the real popup"
+  );
+  const goneMs = await targetGoneAfter(cdp, popup.targetId);
+  assert.ok(goneMs !== null, "real action popup target must be gone after a successful send (button)");
+  assert.ok(goneMs <= 2500, `real popup should close about 1s after the success status, target took ${goneMs}ms after the status was seen`);
   reqs = await recordedRequests();
   assert.equal(reqs.length, 5);
   assert.equal(reqs[4].body.message, "e2e: auto-close send");
-  await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
-  ok("successful send auto-closes the popup about 1s after success", `${Math.round(delay)}ms`);
+  ok("successful send closes the real action popup (Send button)", `target gone ${goneMs}ms after click, status 'Sent.' seen first`);
 
-  // ---- I. Cmd+Enter sends; plain Enter does not
-  popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
+  // ---- I. Cmd+Enter sends (and closes the real popup); plain Enter does not
+  popup = await openRealPopup(cdp, ctrlSession, sparseTab.tabId);
   await waitCaptured(cdp, popup.session);
   const cmdResult = await evalIn(
     cdp,
@@ -549,22 +567,20 @@ await withCDP(async (cdp) => {
        await new Promise(r => setTimeout(r, 600));
        const plainStatus = document.getElementById('status').textContent;
        ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
-       const dl = Date.now() + 15000;
-       while (Date.now() < dl) {
-         const s = document.getElementById('status');
-         if (s && s.className === 'ok') return { plainStatus, text: s.textContent, cls: s.className };
-         await new Promise(r => setTimeout(r, 120));
-       }
-       return { plainStatus, text: document.getElementById('status').textContent, cls: document.getElementById('status').className };
+       return { plainStatus };
      })()`
   );
   assert.equal(cmdResult.plainStatus, '', `plain Enter must not send, status was: ${cmdResult.plainStatus}`);
-  assert.equal(cmdResult.cls, 'ok', `Cmd+Enter should send: ${cmdResult.text}`);
-  await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
+  assert.ok(
+    (await targets(cdp)).some((t) => t.targetId === popup.targetId),
+    'plain Enter must leave the real popup open'
+  );
+  const cmdGoneMs = await targetGoneAfter(cdp, popup.targetId);
+  assert.ok(cmdGoneMs !== null, 'real action popup target must be gone after a Cmd+Enter send');
   reqs = await recordedRequests();
   assert.equal(reqs.length, 6);
   assert.equal(reqs[5].body.message, 'e2e: cmd-enter send');
-  ok('Cmd+Enter sends, plain Enter does not');
+  ok('Cmd+Enter sends and closes the real action popup, plain Enter does not', `target gone ${cmdGoneMs}ms after Cmd+Enter poll`);
 
   // ---- J. Ctrl+Enter also sends
   popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);

@@ -275,7 +275,28 @@ async function send(event) {
 
   setStatus("Sent.", "ok");
   [...formEl.elements].forEach((el) => (el.disabled = true));
-  setTimeout(() => window.close(), 1000);
+  setTimeout(closePopup, 1000);
+}
+
+// Close after a successful send. window.close() alone did not tear
+// down the real action popup in Connor's Chrome (2026-12-01: popup
+// stayed open after a successful send, click and Cmd+Enter alike,
+// and had to be closed manually), even though the same call closes
+// popup.html opened as a plain tab and an action popup opened via
+// chrome.action.openPopup() in the e2e's Chromium. So the popup's
+// browsing context in a real toolbar-opened popup is not reliably
+// script-closable. chrome.action.closePopup() (Chrome 127+) is the
+// dedicated API for closing the action popup and does not depend on
+// script-closability. Call it first, then window.close() as the
+// fallback for popup.html opened as a plain tab (the debug/e2e
+// affordance), where there is no action popup to close.
+async function closePopup() {
+  try {
+    await chrome.action?.closePopup();
+  } catch {
+    /* no action popup open in this context */
+  }
+  window.close();
 }
 
 setupEl.querySelector("#openOptions").addEventListener("click", () =>
