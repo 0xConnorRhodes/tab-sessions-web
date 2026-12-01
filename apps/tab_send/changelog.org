@@ -1,3 +1,19 @@
+* Cmd+Enter (and Ctrl+Enter) sends the message from the popup
+<2026-12-01 Tue>
+
+Pressing Cmd+Enter while typing in the message textarea now sends
+the message, the same as clicking Send. The keydown handler on the
+textarea calls formEl.requestSubmit() when Enter is pressed with
+metaKey or ctrlKey, so it runs the exact same form submit path as
+the Send button, and it is skipped when the Send button is disabled
+so a send already in flight cannot double-send. Plain Enter still
+inserts a newline. Version 1.1.1 to 1.1.2. E2E coverage in
+tests/e2e.js: plain Enter is asserted not to send, then Cmd+Enter
+and Ctrl+Enter are each asserted to send with the expected request
+body. Release is the established route for this unpacked extension:
+version bump and this entry, landed on main, then reload the
+unpacked extension in Chrome.
+
 * Popup auto-closes 1 second after a successful send
 <2026-11-28 Sat>
 

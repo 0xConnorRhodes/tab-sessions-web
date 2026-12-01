@@ -16,8 +16,10 @@
 // Readability capture, fallback capture, the Gmail print-view path
 // and its login fall-through, preview pane contents, HTML checkbox
 // on/off, send failure keeping the composition intact (and the
-// popup staying open), and a successful send auto-closing the
-// popup about 1 second after the success status shows.
+// popup staying open), a successful send auto-closing the
+// popup about 1 second after the success status shows, and
+// Cmd+Enter (and Ctrl+Enter) in the message box sending via the
+// same path as the Send button while plain Enter does not send.
 //
 // Run: e2e.sh   (starts Chrome + the servers, then this script)
 
@@ -532,6 +534,64 @@ await withCDP(async (cdp) => {
   assert.equal(reqs[4].body.message, "e2e: auto-close send");
   await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
   ok("successful send auto-closes the popup about 1s after success", `${Math.round(delay)}ms`);
+
+  // ---- I. Cmd+Enter sends; plain Enter does not
+  popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
+  await waitCaptured(cdp, popup.session);
+  const cmdResult = await evalIn(
+    cdp,
+    popup.session,
+    `(async () => {
+       const ta = document.getElementById('message');
+       ta.focus();
+       ta.value = 'e2e: cmd-enter send';
+       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+       await new Promise(r => setTimeout(r, 600));
+       const plainStatus = document.getElementById('status').textContent;
+       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
+       const dl = Date.now() + 15000;
+       while (Date.now() < dl) {
+         const s = document.getElementById('status');
+         if (s && s.className === 'ok') return { plainStatus, text: s.textContent, cls: s.className };
+         await new Promise(r => setTimeout(r, 120));
+       }
+       return { plainStatus, text: document.getElementById('status').textContent, cls: document.getElementById('status').className };
+     })()`
+  );
+  assert.equal(cmdResult.plainStatus, '', `plain Enter must not send, status was: ${cmdResult.plainStatus}`);
+  assert.equal(cmdResult.cls, 'ok', `Cmd+Enter should send: ${cmdResult.text}`);
+  await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
+  reqs = await recordedRequests();
+  assert.equal(reqs.length, 6);
+  assert.equal(reqs[5].body.message, 'e2e: cmd-enter send');
+  ok('Cmd+Enter sends, plain Enter does not');
+
+  // ---- J. Ctrl+Enter also sends
+  popup = await openPopup(cdp, ctrlSession, sparseTab.tabId);
+  await waitCaptured(cdp, popup.session);
+  const ctrlResult = await evalIn(
+    cdp,
+    popup.session,
+    `(async () => {
+       const ta = document.getElementById('message');
+       ta.focus();
+       ta.value = 'e2e: ctrl-enter send';
+       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+       const dl = Date.now() + 15000;
+       while (Date.now() < dl) {
+         const s = document.getElementById('status');
+         if (s && s.className === 'ok') return { text: s.textContent, cls: s.className };
+         await new Promise(r => setTimeout(r, 120));
+       }
+       return { text: document.getElementById('status').textContent, cls: document.getElementById('status').className };
+     })()`
+  );
+  assert.equal(ctrlResult.cls, 'ok', `Ctrl+Enter should send: ${ctrlResult.text}`);
+  await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
+  reqs = await recordedRequests();
+  assert.equal(reqs.length, 7);
+  assert.equal(reqs[6].body.message, 'e2e: ctrl-enter send');
+  ok('Ctrl+Enter sends');
 
   await closeTabVia(cdp, ctrlSession, ctrl.tabId, ctrl.targetId);
 });

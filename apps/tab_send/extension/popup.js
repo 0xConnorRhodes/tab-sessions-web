@@ -293,5 +293,11 @@ retryBtn.addEventListener("click", async () => {
   }
 });
 formEl.addEventListener("submit", send);
+messageEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    if (!sendBtn.disabled) formEl.requestSubmit();
+  }
+});
 
 init();
