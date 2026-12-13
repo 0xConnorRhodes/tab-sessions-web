@@ -112,7 +112,7 @@ async function evalWithRetry(cdp, tabObj, expression) {
 async function evalIn(cdp, sessionId, expression) {
   const r = await cdp.send(
     "Runtime.evaluate",
-    { expression, awaitPromise: true, returnByValue: true },
+    { expression, awaitPromise: true, returnByValue: true, userGesture: true },
     sessionId
   );
   if (r && r.__cdpError) throw new Error(r.__cdpError);
@@ -355,12 +355,24 @@ await withCDP(async (cdp) => {
   await closeTabVia(cdp, ctrlSession, popup.tabId, popup.targetId);
   ok("missing token shows the options notice");
 
-  // 3. configure: point at the local mock
+  // 3. configure: point at the local mock. Storage set directly, then
+  // the host permission for the endpoint origin granted the way the
+  // real options page does it (chrome.permissions.request needs a
+  // user gesture; Runtime.evaluate's userGesture flag provides one).
   await evalIn(
     cdp,
     ctrlSession.session,
     `chrome.storage.local.set({ apiBase: '${MOCK}', apiToken: 'e2e-test-token' })`
   );
+  const granted = await evalIn(
+    cdp,
+    ctrlSession.session,
+    `chrome.permissions.request({ origins: ['${MOCK}/*'] })
+       .then((ok) => (ok ? "granted" : "declined"))
+       .catch((e) => "error: " + e.message)`
+  );
+  assert.equal(granted, "granted", `endpoint origin permission: ${granted}`);
+  ok("endpoint origin permission granted");
 
   // ---- B. selection capture: exact selection, nothing else
   const selTab = await createTabVia(cdp, ctrlSession, `${PAGES}/select.html`);
