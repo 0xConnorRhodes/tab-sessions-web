@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tab-sessions-web"
+version = "0.1.0"
+description = "Tab Sessions web: a CouchDB-backed read-and-cleanup view over saved browser tab groups, packaged as a Flask blueprint for a shared web-tools host."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "flask>=3.0",
+    "requests>=2.34",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tab_sessions_web"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

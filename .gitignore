@@ -1,0 +1,20 @@
+# Machine-local Python artifacts.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Extension test artifacts (tab_send/tests installs jsdom locally).
+node_modules/
+
+# Private material never tracked here: local notes on this project
+# live in the private estate repo, and real configuration never enters
+# the repo (env.example is the tracked shape; the host provides real
+# values).
+learnings/**
+.env
+.env.*
+*.local
