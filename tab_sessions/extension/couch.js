@@ -6,7 +6,6 @@
 // credential.
 
 export const DB_NAME = "tabs";
-export const DEFAULT_COUCH_URL = "https://db.example.com";
 
 const STORAGE_KEYS = ["couchUrl", "couchUser", "couchPassword"];
 
@@ -25,14 +24,14 @@ function b64(str) {
 export async function getConfig() {
   const stored = await chrome.storage.local.get(STORAGE_KEYS);
   return {
-    couchUrl: (stored.couchUrl || DEFAULT_COUCH_URL).replace(/\/+$/, ""),
+    couchUrl: (stored.couchUrl || "").replace(/\/+$/, ""),
     couchUser: stored.couchUser || "",
     couchPassword: stored.couchPassword || "",
   };
 }
 
 export function configComplete(cfg) {
-  return Boolean(cfg.couchUser && cfg.couchPassword);
+  return Boolean(cfg.couchUrl && cfg.couchUser && cfg.couchPassword);
 }
 
 async function request(path, opts = {}, retried = false) {
@@ -178,8 +177,8 @@ export function newGroupDoc(tabEntries) {
   };
 }
 
-// Google's favicon service, same source OneTab uses. A plain URL works
-// identically in the extension page and on tabs.example.com, with
+// Google's favicon service, the same source OneTab uses. A plain URL
+// works identically in the extension page and on the web view, with
 // no per-page capture step at save time.
 export function faviconUrl(pageUrl) {
   let host;

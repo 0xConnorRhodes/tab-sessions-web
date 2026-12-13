@@ -120,8 +120,8 @@
     }
 
     function api(path, opts) {
-      // Relative path: works both on the tabs.example.com vhost
-      // (rewritten to /personal/tabs/...) and on the tools mount.
+      // Relative path: works under whatever prefix the host mounts
+      // this tool at, and on a dedicated vhost in front of it.
       return fetch("api/" + path, opts);
     }
 

@@ -1,12 +1,20 @@
-import os
-import sys
+"""Tests for the Tab Sessions web blueprint.
 
+FakeDB stands in for couch.CouchDB with the call surface the
+blueprint uses (all_docs, get, update, delete). Every fixture is fake:
+no test touches a real CouchDB, holds a production credential, or
+names one (run-checks enforces that).
+
+The client mounts the blueprint the way the host mounts it, through
+register(): that mount contract is part of what these tests cover.
+"""
+
+import flask
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+import tab_sessions_web.blueprint as app_module
 
-import app as app_module  # noqa: E402
+PREFIX = "/tabs"
 
 
 def entry(title, url):
@@ -64,14 +72,23 @@ def client(monkeypatch):
     db = FakeDB(docs)
     monkeypatch.setattr(app_module, "DB_NAME", "tabs")
     monkeypatch.setattr(app_module, "_db", lambda: db)
-    return app_module.app.test_client(), db
+    app = flask.Flask(__name__)
+    app_module.register(app, PREFIX)
+    return app.test_client(), db
 
 
 # ------------------------------------------------------------ reads
 
+def test_mount_contract_stamps_version(client):
+    tc, _ = client
+    r = tc.get(PREFIX + "/")
+    assert r.status_code == 200
+    assert r.headers["X-Tab-Sessions-Web"] == app_module.VERSION
+
+
 def test_groups_newest_first(client):
     tc, _ = client
-    r = tc.get("/api/groups")
+    r = tc.get(PREFIX + "/api/groups")
     assert r.status_code == 200
     ids = [g["id"] for g in r.get_json()["groups"]]
     assert ids == ["g-new", "g-old"]
@@ -84,7 +101,7 @@ def test_groups_newest_first(client):
 
 def test_search_filters_tabs_and_drops_empty_groups(client):
     tc, _ = client
-    r = tc.get("/api/groups?q=github")
+    r = tc.get(PREFIX + "/api/groups?q=github")
     groups = r.get_json()["groups"]
     assert [g["id"] for g in groups] == ["g-new", "g-old"]
     assert [t["title"] for t in groups[0]["tabs"]] == ["GitHub PR"]
@@ -94,7 +111,7 @@ def test_search_filters_tabs_and_drops_empty_groups(client):
 
 def test_search_matches_url_too(client):
     tc, _ = client
-    r = tc.get("/api/groups?q=ycombinator")
+    r = tc.get(PREFIX + "/api/groups?q=ycombinator")
     groups = r.get_json()["groups"]
     assert len(groups) == 1
     assert groups[0]["tabs"][0]["title"] == "Hacker News"
@@ -102,7 +119,7 @@ def test_search_matches_url_too(client):
 
 def test_search_no_matches(client):
     tc, _ = client
-    r = tc.get("/api/groups?q=zzzznope")
+    r = tc.get(PREFIX + "/api/groups?q=zzzznope")
     assert r.get_json() == {"total": 0, "groups": []}
 
 
@@ -110,7 +127,7 @@ def test_search_no_matches(client):
 
 def test_delete_group(client):
     tc, db = client
-    r = tc.post("/api/groups/g-old/delete")
+    r = tc.post(PREFIX + "/api/groups/g-old/delete")
     assert r.status_code == 200
     assert db.deleted == ["g-old"]
     assert "g-old" not in db.docs
@@ -118,13 +135,13 @@ def test_delete_group(client):
 
 def test_delete_group_missing(client):
     tc, _ = client
-    r = tc.post("/api/groups/nope/delete")
+    r = tc.post(PREFIX + "/api/groups/nope/delete")
     assert r.status_code == 404
 
 
 def test_delete_tab_keeps_group(client):
     tc, db = client
-    r = tc.post("/api/groups/g-new/tabs/1/delete?url="
+    r = tc.post(PREFIX + "/api/groups/g-new/tabs/1/delete?url="
                 "https%3A%2F%2Fgithub.com%2Fexample-user%2Fexample-repo%2Fpull%2F1")
     assert r.status_code == 200
     body = r.get_json()
@@ -135,11 +152,11 @@ def test_delete_tab_keeps_group(client):
 
 def test_delete_last_tab_deletes_group(client):
     tc, db = client
-    r = tc.post("/api/groups/g-old/tabs/1/delete?url=https%3A%2F%2Fwww.example.com%2Fadmin")
+    r = tc.post(PREFIX + "/api/groups/g-old/tabs/1/delete?url=https%3A%2F%2Fwww.example.com%2Fadmin")
     assert r.status_code == 200
     assert r.get_json()["group_deleted"] is False
     # One tab left — deleting it empties and removes the group.
-    r = tc.post("/api/groups/g-old/tabs/0/delete?url=https%3A%2F%2Fgithub.com%2F")
+    r = tc.post(PREFIX + "/api/groups/g-old/tabs/0/delete?url=https%3A%2F%2Fgithub.com%2F")
     assert r.status_code == 200
     assert r.get_json()["group_deleted"] is True
     assert "g-old" not in db.docs
@@ -147,7 +164,7 @@ def test_delete_last_tab_deletes_group(client):
 
 def test_delete_tab_url_mismatch_is_refused(client):
     tc, db = client
-    r = tc.post("/api/groups/g-new/tabs/0/delete?url=https%3A%2F%2Fwrong.com")
+    r = tc.post(PREFIX + "/api/groups/g-new/tabs/0/delete?url=https%3A%2F%2Fwrong.com")
     assert r.status_code == 409
     # Nothing was removed.
     assert len(db.docs["g-new"]["tabs"]) == 3
@@ -155,7 +172,7 @@ def test_delete_tab_url_mismatch_is_refused(client):
 
 def test_delete_tab_bad_index(client):
     tc, _ = client
-    r = tc.post("/api/groups/g-new/tabs/9/delete?url=x")
+    r = tc.post(PREFIX + "/api/groups/g-new/tabs/9/delete?url=x")
     assert r.status_code == 400
 
 
@@ -163,6 +180,6 @@ def test_delete_tab_bad_index(client):
 
 def test_index_page_serves(client):
     tc, _ = client
-    r = tc.get("/")
+    r = tc.get(PREFIX + "/")
     assert r.status_code == 200
     assert b"Search tab titles and URLs" in r.data

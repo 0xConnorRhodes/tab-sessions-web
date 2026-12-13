@@ -1,15 +1,19 @@
-"""Tabs — OneTab alternative, read-and-cleanup web view.
+"""Tab Sessions web: a read-and-cleanup view over a CouchDB database
+of saved browser tab groups.
 
-its own vhost, and under the shared tools host. Backed by the CouchDB database
-`tabs`, the same docs the Chrome extension writes.
+The web half of the Tab Sessions Chrome extension
+(../../tab_sessions/extension): one document per saved group, written
+by the extension and consumed here. Read and cleanup only: list
+groups, search tab titles/URLs, delete a whole group, delete a single
+tab entry. No restore, no rename, no save; the extension page owns
+those.
 
-Read and cleanup only: list groups, search tab titles/URLs, delete a
-whole group, delete a single tab entry. No restore, no rename, no save
-— the extension page owns those.
-
-No app-level API key: every path sits behind the host's SSO, admins
-only. Server-side CouchDB access uses credentials from the host
-environment, like the other tools.
+The shared web-tools host mounts this blueprint at a tool prefix; a
+whole-vhost rewrite in front of the host keeps browser URLs clean, so
+every frontend fetch is RELATIVE and routing is by prefix. The browser
+never talks to CouchDB and never holds credentials: all database
+access is server-side (couch.py, credentials from the host
+environment, no defaults).
 
 Group document schema (shared with the extension):
     {
@@ -24,17 +28,56 @@ URLs are unique within one group (extension dedupes at save time).
 """
 
 import os
-import sys
 
-from flask import Flask, jsonify, render_template, request
+from flask import Blueprint, Flask, jsonify, render_template, request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _couch import CouchDB  # noqa: E402
+from .couch import CouchDB
 
-app = Flask(__name__)
-app.json.ensure_ascii = False
+bp = Blueprint("tab_sessions_web", __name__, template_folder="templates")
 
-DB_NAME = os.getenv("TABS_DB", "tabs")
+# The package version, stamped on every response this blueprint
+# serves. The host deploys this package by fast-forwarding a serving
+# clone and restarting, so the header is the live version signal:
+# `curl -I` the page and compare with the repo.
+VERSION = "0.1.0"
+
+
+@bp.after_request
+def _version_header(response):
+    response.headers["X-Tab-Sessions-Web"] = VERSION
+    return response
+
+
+@bp.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+DB_NAME = os.getenv("TAB_SESSIONS_WEB_DB", "tabs")
+
+
+def register(host_app, url_prefix):
+    """Mount this tool on the shared web-tools host.
+
+    The mount contract: the host calls register() with its Flask app
+    and the URL prefix for this tool. The one host-level setting this
+    package depends on is unescaped UTF-8 JSON, which the standalone
+    app set for itself before the split; register() sets it on the
+    host so responses stay byte-identical.
+    """
+    host_app.json.ensure_ascii = False
+    host_app.register_blueprint(bp, url_prefix=url_prefix)
+
+
+def create_app(url_prefix="/"):
+    """Standalone development entry: a small Flask app with this
+    blueprint mounted. Configuration still comes from the environment
+    (see env.example); CouchDB credentials are required.
+    """
+    app = Flask(__name__)
+    register(app, url_prefix)
+    return app
 
 
 def _db():
@@ -72,18 +115,12 @@ def _matches(entry, q):
     ).lower()
 
 
-@app.route("/")
+@bp.route("/")
 def index():
     return render_template("index.html")
 
 
-@app.after_request
-def no_cache(response):
-    response.headers["Cache-Control"] = "no-cache"
-    return response
-
-
-@app.route("/api/groups")
+@bp.route("/api/groups")
 def list_groups():
     q = (request.args.get("q") or "").strip()
     out = []
@@ -104,7 +141,7 @@ def list_groups():
     return jsonify({"total": len(out), "groups": out})
 
 
-@app.route("/api/groups/<group_id>/delete", methods=["POST"])
+@bp.route("/api/groups/<group_id>/delete", methods=["POST"])
 def delete_group(group_id):
     db = _db()
     doc = db.get(group_id)
@@ -114,7 +151,7 @@ def delete_group(group_id):
     return jsonify({"status": "ok"})
 
 
-@app.route("/api/groups/<group_id>/tabs/<int:index>/delete", methods=["POST"])
+@bp.route("/api/groups/<group_id>/tabs/<int:index>/delete", methods=["POST"])
 def delete_tab(group_id, index):
     db = _db()
     doc = db.get(group_id)

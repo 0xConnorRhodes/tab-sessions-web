@@ -1,7 +1,8 @@
-// Tabs — options page. CouchDB credentials into chrome.storage.local.
+// Tabs — options page. CouchDB connection into chrome.storage.local.
+// No default server: the URL, user, and password all come from the
+// user's own deployment.
 
 import {
-  DEFAULT_COUCH_URL,
   DB_NAME,
   checkConnection,
   getConfig,
@@ -30,9 +31,7 @@ function setClickAction(value) {
 async function load() {
   const cfg = await getConfig();
   const { clickAction } = await chrome.storage.local.get({ clickAction: "save" });
-  urlEl.value = cfg.couchUrl === DEFAULT_COUCH_URL.replace(/\/+$/, "")
-    ? DEFAULT_COUCH_URL
-    : cfg.couchUrl || DEFAULT_COUCH_URL;
+  urlEl.value = cfg.couchUrl;
   userEl.value = cfg.couchUser;
   passEl.value = cfg.couchPassword;
   setClickAction(clickAction);
@@ -40,15 +39,31 @@ async function load() {
 
 async function persist() {
   await chrome.storage.local.set({
-    couchUrl: urlEl.value.trim() || DEFAULT_COUCH_URL,
+    couchUrl: urlEl.value.trim(),
     couchUser: userEl.value.trim(),
     couchPassword: passEl.value,
     clickAction: selectedClickAction(),
   });
 }
 
+// The manifest cannot know the user's CouchDB origin in advance, so
+// requests to it need a host permission granted at runtime.
+async function ensureOriginPermission(originBase) {
+  const origin = `${originBase.replace(/\/+$/, "")}/*`;
+  try {
+    return await chrome.permissions.request({ origins: [origin] });
+  } catch {
+    return false;
+  }
+}
+
 document.getElementById("save").addEventListener("click", async () => {
   await persist();
+  const base = urlEl.value.trim();
+  if (base && !(await ensureOriginPermission(base))) {
+    setStatus("Saved, but the permission for that origin was declined; requests will fail.", false);
+    return;
+  }
   setStatus("Saved.", true);
 });
 
