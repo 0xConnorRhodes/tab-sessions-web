@@ -26,13 +26,20 @@ def test_refuses_with_user_but_no_password(monkeypatch):
 
 
 def test_constructs_from_environment(monkeypatch):
-    monkeypatch.setenv("TAB_SESSIONS_WEB_COUCH_URL", "http://127.0.0.1:5984")
+    monkeypatch.setenv("TAB_SESSIONS_WEB_COUCH_URL", "http://couch.internal:5984")
     monkeypatch.setenv("TAB_SESSIONS_WEB_COUCH_USER", "tab-sessions-web")
     monkeypatch.setenv("TAB_SESSIONS_WEB_COUCH_PASSWORD", "pw")
     db = couch.CouchDB("tabs")
     assert db.db_name == "tabs"
-    assert db.url == "http://127.0.0.1:5984"
+    assert db.url == "http://couch.internal:5984"
     assert db.auth == ("tab-sessions-web", "pw")
+
+
+def test_default_url_is_the_module_constant(monkeypatch):
+    # The default lives once in couch.py (and env.example documents
+    # it); tests reference the name, never the production address.
+    assert couch._get_url() == couch.DEFAULT_COUCH_URL
+    assert couch.DEFAULT_COUCH_URL.endswith(":5984")
 
 
 def test_all_docs_includes_docs(monkeypatch):
