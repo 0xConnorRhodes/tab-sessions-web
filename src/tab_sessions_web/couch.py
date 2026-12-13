@@ -22,10 +22,12 @@ import os
 
 import requests
 
+DEFAULT_COUCH_URL = "http://127.0.0.1:5984"
+
 
 def _get_url():
     return os.environ.get("TAB_SESSIONS_WEB_COUCH_URL",
-                          "http://127.0.0.1:5984").rstrip("/")
+                          DEFAULT_COUCH_URL).rstrip("/")
 
 
 def _get_auth():
