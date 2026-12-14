@@ -117,7 +117,13 @@ def _matches(entry, q):
 
 @bp.route("/")
 def index():
-    return render_template("index.html")
+    # A UNIQUE template filename, not the usual index.html: the shared
+    # web-tools host mounts several blueprint packages in one process,
+    # and Flask resolves a template name against every blueprint's
+    # folder in registration order, so a bare index.html renders
+    # whichever package registered first. A name only this package
+    # uses pins the page to THIS blueprint.
+    return render_template("tabs.html")
 
 
 @bp.route("/api/groups")
