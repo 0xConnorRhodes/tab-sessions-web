@@ -1,3 +1,17 @@
+* Page renders from a template name unique to this package
+<2026-12-13 Sat>
+
+The tabs page was rendering the agent-inbox template in production:
+the shared web-tools host mounts several blueprint packages in one
+process, and Flask resolves a template name against every mounted
+blueprint's folder in registration order, so a page template named
+index.html always resolved to whichever package registered first.
+templates/index.html is now templates/tabs.html and the route
+renders that, and a test pins the rendered page to this package's
+template (the first run of this fix also flushed out a commit that
+did not match the working tree: run-checks over the committed HEAD
+catches that).
+
 * Packaged as the tab-sessions-web Flask blueprint
 <2026-12-13 Sun>
 
