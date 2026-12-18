@@ -62,7 +62,7 @@ after moving the folder.
 
 ## Document schema
 
-See `changelog.org` (one level up) — one doc per group in the `tabs`
+See `CHANGELOG.org` (one level up) — one doc per group in the `tabs`
 database: `type: "tab-group"`, `name` (renamable display name),
 `created_at` (ISO, preserved forever), `tabs` (ordered
 `{title, url, favicon}`). URLs are unique within a group (save-time
