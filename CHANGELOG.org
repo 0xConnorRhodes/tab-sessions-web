@@ -42,4 +42,4 @@ credentials like the other tools.
 
 Shares the extension's document schema exactly: `type: "tab-group"`,
 `name`, `created_at`, `tabs` array of `{title, url, favicon}`. See
-the Tab Sessions extension changelog (tab_sessions/changelog.org).
+the Tab Sessions extension changelog (tab_sessions/CHANGELOG.org).
