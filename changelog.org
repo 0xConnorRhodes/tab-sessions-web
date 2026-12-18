@@ -1,5 +1,4 @@
 * Page renders from a template name unique to this package
-<2026-12-13 Sat>
 
 The tabs page was rendering the agent-inbox template in production:
 the shared web-tools host mounts several blueprint packages in one
@@ -13,7 +12,6 @@ did not match the working tree: run-checks over the committed HEAD
 catches that).
 
 * Packaged as the tab-sessions-web Flask blueprint
-<2026-12-13 Sun>
 
 The web view leaves the monorepo as this repo (together with the Tab
 Sessions and Tab Send extensions) and is packaged as a Flask
@@ -26,7 +24,6 @@ package version, so the deployed serving clone is checkable from
 outside.
 
 * Tabs web view v1: read-and-cleanup view over the tabs database
-<2026-11-17 Tue>
 
 First version, for the Tab Sessions extension. Serves at its own
 vhost (admins only at the shared SSO) and under the shared tools
@@ -42,7 +39,6 @@ sits behind the shared SSO; CouchDB access uses the host-provided
 credentials like the other tools.
 
 * Initial schema
-<2026-11-17 Tue>
 
 Shares the extension's document schema exactly: `type: "tab-group"`,
 `name`, `created_at`, `tabs` array of `{title, url, favicon}`. See
